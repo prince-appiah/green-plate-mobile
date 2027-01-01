@@ -41,7 +41,7 @@ export default function ConsumerTabsLayout() {
         options={{
           title: "Discover",
           tabBarLabel: "Discover",
-          tabBarIcon: ({ color, size }) => <Ionicons name="compass" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="compass" size={size || 24} color={color as string} />,
         }}
       />
 
@@ -57,7 +57,7 @@ export default function ConsumerTabsLayout() {
         options={{
           title: "Bookings",
           tabBarLabel: "Bookings",
-          tabBarIcon: ({ color, size }) => <Ionicons name="bag" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="bag" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -71,7 +71,7 @@ export default function ConsumerTabsLayout() {
         options={{
           title: "Profile",
           tabBarLabel: "Profile",
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -79,7 +79,7 @@ export default function ConsumerTabsLayout() {
         options={{
           title: "Settings",
           tabBarLabel: "Settings",
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="settings" size={size || 24} color={color as string} />,
         }}
       />
     </Tabs>

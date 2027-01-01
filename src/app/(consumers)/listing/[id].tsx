@@ -54,7 +54,7 @@ function ListingDetailsContent() {
     <ScrollView
       className="flex-1"
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}
+      refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}
     >
       {/* Image Header with Badges */}
       <ListingImageHeader imageUrl={imageUrl} discount={discount} timeRange={timeRange} />

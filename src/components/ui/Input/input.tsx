@@ -15,7 +15,9 @@ const inputVariants = tv({
       true: "border-red-500",
       false: "border-gray-300",
     },
-    disabled: "bg-gray-100 text-gray-400",
+    disabled: {
+      true: "bg-gray-100 text-gray-400",
+    },
   },
 });
 

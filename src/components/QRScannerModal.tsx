@@ -91,7 +91,7 @@ export default function QRScannerModal({
         ) : (
           <>
             <CameraView
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               facing="back"
               barcodeScannerSettings={{
                 barcodeTypes: ["qr"],

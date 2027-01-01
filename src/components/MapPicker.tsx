@@ -257,7 +257,7 @@ export default function MapPicker({
       : "Select location on map";
 
   const renderMap = (styleURL: string) => (
-    <Mapbox.MapView style={StyleSheet.absoluteFillObject} styleURL={styleURL} scaleBarEnabled={false} onPress={handleMapPress}>
+    <Mapbox.MapView style={StyleSheet.absoluteFill} styleURL={styleURL} scaleBarEnabled={false} onPress={handleMapPress}>
       <Mapbox.Camera ref={cameraRef} defaultSettings={{ centerCoordinate: getDefaultCenter(), zoomLevel }} />
       <Mapbox.LocationPuck puckBearingEnabled={false} />
       {selectedLocation && <SelectedPin location={selectedLocation} onDragEnd={handleMarkerDragEnd} />}

@@ -135,9 +135,9 @@ export function MapView({
   };
 
   return (
-    <View style={StyleSheet.absoluteFillObject}>
+    <View style={StyleSheet.absoluteFill}>
       <Mapbox.MapView
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         styleURL={MAP_STYLES.standard}
         scaleBarEnabled={false}
         onDidFinishLoadingMap={fitToContent}

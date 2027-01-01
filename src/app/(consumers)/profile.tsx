@@ -88,7 +88,7 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: tabBarHeight + 16 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}
+        refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}
       >
         {/* User Info */}
         <View className="flex-row items-center gap-4 mb-5">

@@ -161,7 +161,7 @@ export default function PreferencesScreen() {
           {/* Next Button */}
           <View className="pb-8">
             <TouchableOpacity
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => handleSubmit(onSubmit)()}
               disabled={!isValid || isPending}
               className={`rounded-full h-14 flex-row items-center justify-center ${
                 isValid && !isPending ? "bg-[#16a34a]" : "bg-[#9ca3af]"

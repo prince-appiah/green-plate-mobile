@@ -61,7 +61,7 @@ export function ListingsList({
       className="flex-1"
       contentContainerStyle={{ paddingBottom: tabBarHeight + 16 }}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}
+      refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}
     >
       <View className="flex-row items-center justify-between my-4">
         <Text className="font-bold text-[#1a2e1f] text-base">Nearby Surplus</Text>

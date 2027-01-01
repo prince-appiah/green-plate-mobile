@@ -521,7 +521,7 @@ export default function EditListingBottomSheet({
             {listing && (
               <View className="px-4 py-4 border-t border-[#e5e7eb] bg-white">
                 <TouchableOpacity
-                  onPress={handleSubmit(onSubmit)}
+                  onPress={() => handleSubmit(onSubmit)()}
                   disabled={!isValid || updateListingMutation.isPending || !locationData || isLoadingListing}
                   className={`bg-[#16a34a] rounded-2xl py-4 items-center justify-center ${
                     isValid && !updateListingMutation.isPending && locationData && !isLoadingListing ? "" : "opacity-50"
