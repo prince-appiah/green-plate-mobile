@@ -18,11 +18,9 @@ import { useSyncQueriesExternal } from "react-query-external-sync";
 import { AuthProvider } from "../contexts/AuthContext";
 import { OnboardingProvider } from "../contexts/OnboardingContext";
 
-// Get the host IP address dynamically
 const hostIP = Constants.expoGoConfig?.debuggerHost?.split(`:`)[0] || Constants.expoConfig?.hostUri?.split(`:`)[0];
 
-export default function Layout() {
-  enableScreens();
+function DevTools() {
   useSyncQueriesExternal({
     queryClient,
     socketURL: `http://${hostIP}:42831`,
@@ -32,6 +30,12 @@ export default function Layout() {
     isDevice: Device.isDevice,
     asyncStorage: AsyncStorage,
   });
+
+  return <AsyncStorageDevTools />;
+}
+
+export default function Layout() {
+  enableScreens();
 
   return (
     // <GestureHandlerRootView>
@@ -44,7 +48,7 @@ export default function Layout() {
               {/* <ConsumerTabsLayout /> */}
               <Slot />
               <PortalHost />
-              <AsyncStorageDevTools />
+              {__DEV__ && <DevTools />}
             </ErrorBoundary>
           </SafeAreaProvider>
         </OnboardingProvider>

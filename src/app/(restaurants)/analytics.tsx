@@ -23,7 +23,7 @@ export default function RestaurantAnalyticsScreen() {
       <ScrollView
         contentContainerStyle={{ paddingBottom: tabBarHeight + 16 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} />}
+        refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} />}
       >
         <AnalyticsHeader title="Analytics" subtitle="Track your restaurant's performance" />
 

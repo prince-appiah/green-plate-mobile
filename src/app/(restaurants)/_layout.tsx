@@ -40,7 +40,7 @@ export default function RestaurantTabsLayout() {
         options={{
           title: "Listings",
           tabBarLabel: "Listings",
-          tabBarIcon: ({ color, size }) => <Ionicons name="list" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="list" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -48,7 +48,7 @@ export default function RestaurantTabsLayout() {
         options={{
           title: "Orders",
           tabBarLabel: "Orders",
-          tabBarIcon: ({ color, size }) => <Ionicons name="bag-check" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="bag-check" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -56,7 +56,7 @@ export default function RestaurantTabsLayout() {
         options={{
           title: "Analytics",
           tabBarLabel: "Analytics",
-          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -64,7 +64,7 @@ export default function RestaurantTabsLayout() {
         options={{
           title: "Profile",
           tabBarLabel: "Profile",
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size || 24} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size || 24} color={color as string} />,
         }}
       />
       <Tabs.Screen name="create-listing" options={{ href: null }} />

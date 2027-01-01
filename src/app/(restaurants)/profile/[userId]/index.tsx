@@ -194,7 +194,7 @@ export default function RestaurantProfileScreen() {
   return (
     <CustomSafeAreaView useSafeArea>
       <KeyboardAvoidingView className="flex-1" behavior="padding">
-        <ScrollView refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}>
+        <ScrollView refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}>
           <View className="py-6">
             <Typography className="text-2xl font-bold text-[#1a2e1f] mb-6">Restaurant Profile</Typography>
 
@@ -343,7 +343,7 @@ export default function RestaurantProfileScreen() {
           </View> */}
 
             {/* Submit Button */}
-            <Button onPress={handleUpdateProfile} isLoading={isSubmitting} className="mt-4 mb-8">
+            <Button onPress={() => handleUpdateProfile()} isLoading={isSubmitting} className="mt-4 mb-8">
               Update Profile
             </Button>
           </View>

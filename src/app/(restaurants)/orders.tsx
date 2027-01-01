@@ -145,7 +145,7 @@ export default function RestaurantOrdersScreen() {
           className="mb-4"
           contentContainerStyle={{ paddingBottom: tabBarHeight + 16 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}
+          refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}
         >
           {/* Active Orders */}
           {activeOrders.length > 0 && (

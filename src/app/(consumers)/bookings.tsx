@@ -105,7 +105,7 @@ export default function BookingsScreen() {
             reservations={filteredReservations}
             isPending={isPending}
             tabBarHeight={tabBarHeight}
-            onRefresh={refetch}
+            onRefresh={() => void refetch()}
             onReservationPress={handleReservationPress}
           />
         ) : (

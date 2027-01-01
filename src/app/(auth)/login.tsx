@@ -17,7 +17,7 @@ export default function LoginScreen() {
 
   return (
     <ImageBackground source={loginBg} className="grow justify-end">
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="light-content" />
 
       {/* Bottom Sheet Container */}
       <View className="bg-white rounded-t-3xl px-8 pt-10 pb-12 w-full items-center shadow-xl min-h-[40%]">

@@ -20,6 +20,8 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+.kotlin/
+
 # Metro
 .metro-health-check*
 

@@ -86,7 +86,7 @@ export default function RestaurantListingsScreen() {
             className="grow"
             contentContainerStyle={{}}
             showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={isPending} onRefresh={refetch} tintColor="#16a34a" />}
+            refreshControl={<RefreshControl refreshing={isPending} onRefresh={() => void refetch()} tintColor="#16a34a" />}
           >
             {/* Active Listings */}
             {activeListings.length > 0 && (

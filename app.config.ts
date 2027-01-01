@@ -1,12 +1,35 @@
 import { ExpoConfig } from "expo/config";
+import { withAppBuildGradle } from "expo/config-plugins";
 import "tsx/cjs";
 
 // Reversed iOS client id ("<id>.apps.googleusercontent.com" -> "com.googleusercontent.apps.<id>"),
 // registered as a URL scheme so Google Sign-In can redirect back to the app.
 const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.split(".").reverse().join(".");
 
+const releaseSigning = `
+android {
+    signingConfigs {
+        release {
+            if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
+                storeFile file(MYAPP_UPLOAD_STORE_FILE)
+                storePassword MYAPP_UPLOAD_STORE_PASSWORD
+                keyAlias MYAPP_UPLOAD_KEY_ALIAS
+                keyPassword MYAPP_UPLOAD_KEY_PASSWORD
+            }
+        }
+    }
+    buildTypes.release.signingConfig signingConfigs.release
+}
+`;
+
+const withReleaseSigning = (config: ExpoConfig) =>
+  withAppBuildGradle(config, (gradle) => {
+    gradle.modResults.contents += releaseSigning;
+    return gradle;
+  });
+
 module.exports = ({ config }: { config: ExpoConfig }): ExpoConfig => {
-  return {
+  return withReleaseSigning({
     name: "clean-plate",
     slug: "clean-plate",
     scheme: process.env.APP_SCHEME || "greenplate",
@@ -67,5 +90,5 @@ module.exports = ({ config }: { config: ExpoConfig }): ExpoConfig => {
         projectId: "060f719c-255b-4ea6-b839-76589f54cb67",
       },
     },
-  };
+  });
 };

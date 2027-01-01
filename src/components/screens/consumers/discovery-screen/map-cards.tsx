@@ -7,6 +7,7 @@ import {
   Image,
   PanResponder,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -46,7 +47,7 @@ interface MapCardsProps {
 }
 
 export function MapCards({ listings, favorites, tabBarHeight, onToggleFavorite, selectedListingId }: MapCardsProps) {
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const [bottomSheetHeight, setBottomSheetHeight] = useState(BOTTOM_SHEET_MIN_HEIGHT);
   const animatedHeight = useRef(new Animated.Value(BOTTOM_SHEET_MIN_HEIGHT)).current;
   const startHeight = useRef(BOTTOM_SHEET_MIN_HEIGHT);
