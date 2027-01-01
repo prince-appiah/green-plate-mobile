@@ -1,169 +1,70 @@
 import { BaseApiResponse } from "@/lib/axios";
 
+interface MapboxFeature {
+  geometry: { coordinates: [number, number] }; // [longitude, latitude]
+}
+
+function errorResponse(message: string, status: number) {
+  return Response.json({ success: false, message, data: null, timestamp: new Date() } as BaseApiResponse<null>, {
+    status,
+  });
+}
+
 /**
  * Forward geocoding API route
- * Converts address to coordinates (latitude, longitude)
+ * Converts address to coordinates (latitude, longitude) using the Mapbox Geocoding API v6
  *
  * POST /api/geocode/forward
  * Body: { address: string }
  */
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { address } = body;
+    const { address } = await request.json();
 
-    // Validate input
     if (typeof address !== "string" || !address.trim()) {
-      return Response.json(
-        {
-          success: false,
-          message: "Invalid request. Address must be a non-empty string.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 400 }
-      );
+      return errorResponse("Invalid request. Address must be a non-empty string.", 400);
     }
 
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY!;
-    if (!apiKey) {
-      console.error("Google Maps API key not configured on server");
-      return Response.json(
-        {
-          success: false,
-          message: "Geocoding service not configured.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 500 }
-      );
+    const accessToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
+    if (!accessToken) {
+      console.error("Mapbox access token not configured on server");
+      return errorResponse("Geocoding service not configured.", 500);
     }
 
-    // Call Google Maps Geocoding API
-    const encodedAddress = encodeURIComponent(address);
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedAddress}&key=${apiKey}`;
-    const response = await fetch(url);
+    const params = new URLSearchParams({ q: address, limit: "1", access_token: accessToken });
+    const response = await fetch(`https://api.mapbox.com/search/geocode/v6/forward?${params}`);
 
+    if (response.status === 401 || response.status === 403) {
+      console.error("Mapbox geocoding request denied. Check the access token and its URL restrictions.");
+      return errorResponse("Geocoding service access denied.", 403);
+    }
+    if (response.status === 429) {
+      console.error("Mapbox geocoding rate limit exceeded.");
+      return errorResponse("Geocoding service quota exceeded.", 429);
+    }
+    if (response.status === 422) {
+      return errorResponse("Invalid geocoding request. Check address format.", 400);
+    }
     if (!response.ok) {
-      console.error(
-        `Google Maps API HTTP error: ${response.status} ${response.statusText}`
-      );
-      return Response.json(
-        {
-          success: false,
-          message: "Failed to geocode address.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: response.status }
-      );
+      console.error(`Mapbox geocoding HTTP error: ${response.status} ${response.statusText}`);
+      return errorResponse("Failed to geocode address.", response.status);
     }
 
-    const data = await response.json();
-
-    // Log API response status for debugging
-    if (data.status !== "OK") {
-      console.warn(`Google Maps Geocoding API status: ${data.status}`, {
-        address,
-        error_message: data.error_message || "No error message",
-      });
+    const { features = [] } = (await response.json()) as { features?: MapboxFeature[] };
+    if (features.length === 0) {
+      return errorResponse("No coordinates found for the provided address.", 404);
     }
 
-    if (data.status === "OK" && data.results && data.results.length > 0) {
-      const location = data.results[0].geometry.location;
-      const coordinates = {
-        latitude: location.lat,
-        longitude: location.lng,
-      };
+    const [longitude, latitude] = features[0].geometry.coordinates;
 
-      return Response.json({
-        success: true,
-        message: "Address geocoded successfully",
-        data: coordinates,
-        timestamp: new Date(),
-      } as BaseApiResponse<{ latitude: number; longitude: number }>);
-    }
-
-    // Handle specific error statuses
-    if (data.status === "ZERO_RESULTS") {
-      return Response.json(
-        {
-          success: false,
-          message: "No coordinates found for the provided address.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 404 }
-      );
-    }
-
-    if (data.status === "REQUEST_DENIED") {
-      console.error(
-        "Geocoding API request denied. Check API key permissions and restrictions."
-      );
-      return Response.json(
-        {
-          success: false,
-          message: "Geocoding service access denied.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 403 }
-      );
-    }
-
-    if (data.status === "OVER_QUERY_LIMIT") {
-      console.error("Geocoding API quota exceeded.");
-      return Response.json(
-        {
-          success: false,
-          message: "Geocoding service quota exceeded.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 429 }
-      );
-    }
-
-    if (data.status === "INVALID_REQUEST") {
-      return Response.json(
-        {
-          success: false,
-          message: "Invalid geocoding request. Check address format.",
-          data: null,
-          timestamp: new Date(),
-        } as BaseApiResponse<null>,
-        { status: 400 }
-      );
-    }
-
-    // For any other status
-    console.warn(
-      `Geocoding API returned status: ${data.status} for address:`,
-      address
-    );
-    return Response.json(
-      {
-        success: false,
-        message: `Geocoding failed with status: ${data.status}`,
-        data: null,
-        timestamp: new Date(),
-      } as BaseApiResponse<null>,
-      { status: 500 }
-    );
+    return Response.json({
+      success: true,
+      message: "Address geocoded successfully",
+      data: { latitude, longitude },
+      timestamp: new Date(),
+    } as BaseApiResponse<{ latitude: number; longitude: number }>);
   } catch (error) {
     console.error("Error in forward geocoding API route:", error);
-    return Response.json(
-      {
-        success: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : "An unexpected error occurred during geocoding.",
-        data: null,
-        timestamp: new Date(),
-      } as BaseApiResponse<null>,
-      { status: 500 }
-    );
+    return errorResponse(error instanceof Error ? error.message : "An unexpected error occurred during geocoding.", 500);
   }
 }

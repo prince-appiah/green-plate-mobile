@@ -1,6 +1,10 @@
 import { ExpoConfig } from "expo/config";
 import "tsx/cjs";
 
+// Reversed iOS client id ("<id>.apps.googleusercontent.com" -> "com.googleusercontent.apps.<id>"),
+// registered as a URL scheme so Google Sign-In can redirect back to the app.
+const googleIosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.split(".").reverse().join(".");
+
 module.exports = ({ config }: { config: ExpoConfig }): ExpoConfig => {
   return {
     name: "clean-plate",
@@ -14,17 +18,11 @@ module.exports = ({ config }: { config: ExpoConfig }): ExpoConfig => {
       adaptiveIcon: {
         backgroundColor: "#eff2f0",
       },
-      config: {
-        googleMaps: { apiKey: `${process.env.GOOGLE_MAPS_API_KEY}` },
-      },
       permissions: ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
     },
     ios: {
       supportsTablet: true,
       bundleIdentifier: "com.cleanplate.app",
-      config: {
-        googleMapsApiKey: `${process.env.GOOGLE_MAPS_API_KEY}`,
-      },
     },
     web: {
       output: "server",
@@ -61,8 +59,8 @@ module.exports = ({ config }: { config: ExpoConfig }): ExpoConfig => {
             "Allow $(PRODUCT_NAME) to use your location to show nearby restaurants and help you find food deals.",
         },
       ],
-
-      ["./src/plugins/index.ts"],
+      "@rnmapbox/maps",
+      ["@react-native-google-signin/google-signin", { iosUrlScheme: googleIosUrlScheme }],
     ],
     extra: {
       eas: {

@@ -1,9 +1,10 @@
 import { geocodingService } from "@/features/shared";
+import { DEFAULT_CENTER, deltaToZoom, LngLat, Mapbox, MAP_STYLES } from "@/lib/mapbox";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
+import type { Feature, Geometry, Point } from "geojson";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, Region } from "react-native-maps";
+import { ActivityIndicator, Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import CustomSafeAreaView from "./ui/SafeAreaView/safe-area-view";
 
 export interface AddressData {
@@ -27,199 +28,50 @@ interface MapPickerProps {
   longitudeDelta?: number; // Custom zoom level - smaller = more zoomed in (default: 0.0421 for modal, 0.015 for inline)
 }
 
-// const GRAYSCALE_MAP_STYLE = [
-//   {
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#f5f5f5",
-//       },
-//     ],
-//   },
-//   {
-//     elementType: "labels.icon",
-//     stylers: [
-//       {
-//         visibility: "off",
-//       },
-//     ],
-//   },
-//   {
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#616161",
-//       },
-//     ],
-//   },
-//   {
-//     elementType: "labels.text.stroke",
-//     stylers: [
-//       {
-//         color: "#f5f5f5",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "administrative.land_parcel",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#bdbdbd",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "poi",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#eeeeee",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "poi",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#757575",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "poi.park",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#e5e5e5",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "poi.park",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#9e9e9e",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "road",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#ffffff",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "road.arterial",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#757575",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "road.highway",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#dadada",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "road.highway",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#616161",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "road.local",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#9e9e9e",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "transit.line",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#e5e5e5",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "transit.station",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#eeeeee",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "water",
-//     elementType: "geometry",
-//     stylers: [
-//       {
-//         color: "#c9c9c9",
-//       },
-//     ],
-//   },
-//   {
-//     featureType: "water",
-//     elementType: "labels.text.fill",
-//     stylers: [
-//       {
-//         color: "#9e9e9e",
-//       },
-//     ],
-//   },
-// ];
+interface LatLng {
+  latitude: number;
+  longitude: number;
+}
+
+function toLngLat({ latitude, longitude }: LatLng): LngLat {
+  return [longitude, latitude];
+}
+
+function pointFromFeature(feature: Feature<Geometry>): LatLng | null {
+  if (feature.geometry.type !== "Point") return null;
+  const [longitude, latitude] = feature.geometry.coordinates;
+  return { latitude, longitude };
+}
+
+function SelectedPin({ location, onDragEnd }: { location: LatLng; onDragEnd: (feature: Feature<Point>) => void }) {
+  return (
+    <Mapbox.PointAnnotation id="selected-location" coordinate={toLngLat(location)} draggable onDragEnd={onDragEnd}>
+      <View style={styles.pin}>
+        <View style={styles.pinDot} />
+      </View>
+    </Mapbox.PointAnnotation>
+  );
+}
 
 export default function MapPicker({
   onLocationSelect,
   initialLocation,
   inline = false,
   height = 400,
-  latitudeDelta = inline ? 0.005 : 0.0922,
   longitudeDelta = inline ? 0.005 : 0.0421,
 }: MapPickerProps) {
-  const [isMapReady, setIsMapReady] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(initialLocation || null);
+  const [selectedLocation, setSelectedLocation] = useState<LatLng | null>(initialLocation || null);
   const [addressData, setAddressData] = useState<AddressData | null>(null);
   const [isLoadingAddress, setIsLoadingAddress] = useState(false);
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
-  const [userLocation, setUserLocation] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
+  const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [hasRequestedLocation, setHasRequestedLocation] = useState(false);
-  const mapRef = useRef<MapView>(null);
-  const lastLoadedLocationRef = useRef<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
+  const cameraRef = useRef<Mapbox.Camera>(null);
+  const lastLoadedLocationRef = useRef<LatLng | null>(null);
   const isLoadingRef = useRef(false);
-
-  function handleOnMapReady() {
-    setIsMapReady(true);
-  }
+  // Mapbox zoom is derived from the longitude span; latitudeDelta is accepted but no longer needed
+  const zoomLevel = deltaToZoom(longitudeDelta);
 
   useEffect(() => {
     if (initialLocation) {
@@ -259,32 +111,21 @@ export default function MapPicker({
     }
   }, [modalVisible]);
 
-  // Get default region - use user location if available, otherwise use a reasonable default
-  const getDefaultRegion = (): Region => {
-    if (userLocation) {
-      return {
-        latitude: userLocation.latitude,
-        longitude: userLocation.longitude,
-        latitudeDelta,
-        longitudeDelta,
-      };
-    }
-    if (selectedLocation) {
-      return {
-        latitude: selectedLocation.latitude,
-        longitude: selectedLocation.longitude,
-        latitudeDelta,
-        longitudeDelta,
-      };
-    }
-    // Use a reasonable default (San Francisco area) instead of world map
-    // This ensures the map loads properly even before location is obtained
-    return {
-      latitude: 37.7749,
-      longitude: -122.4194,
-      latitudeDelta,
-      longitudeDelta,
-    };
+  // Keep the camera on the selected location whenever it changes
+  useEffect(() => {
+    if (!selectedLocation) return;
+    cameraRef.current?.setCamera({
+      centerCoordinate: toLngLat(selectedLocation),
+      zoomLevel,
+      animationDuration: 500,
+    });
+  }, [selectedLocation, zoomLevel]);
+
+  // Start at the user's or selected location, otherwise a reasonable default instead of a world map
+  const getDefaultCenter = (): LngLat => {
+    if (selectedLocation) return toLngLat(selectedLocation);
+    if (userLocation) return toLngLat(userLocation);
+    return DEFAULT_CENTER;
   };
 
   const loadAddressForLocation = async (latitude: number, longitude: number) => {
@@ -368,24 +209,12 @@ export default function MapPicker({
       });
       const { latitude, longitude } = location.coords;
 
-      // Store user location for default region
+      // Store user location for default center; the camera follows selectedLocation
       const newLocation = { latitude, longitude };
       setUserLocation(newLocation);
       setSelectedLocation(newLocation);
 
-      // Load address for the location
       await loadAddressForLocation(latitude, longitude);
-
-      // Animate map to current location
-      if (mapRef.current) {
-        const region = {
-          latitude,
-          longitude,
-          latitudeDelta,
-          longitudeDelta,
-        };
-        mapRef.current.animateToRegion(region, 1000);
-      }
     } catch (error) {
       console.error("Error getting location:", error);
       Alert.alert(
@@ -398,32 +227,15 @@ export default function MapPicker({
     }
   };
 
-  const handleMapPress = (event: any) => {
-    const { latitude, longitude } = event.nativeEvent.coordinate;
-    const newLocation = { latitude, longitude };
-    setSelectedLocation(newLocation);
-    loadAddressForLocation(latitude, longitude);
-
-    // Animate map to selected location
-    if (mapRef.current) {
-      mapRef.current.animateToRegion(
-        {
-          latitude,
-          longitude,
-          latitudeDelta,
-          longitudeDelta,
-        },
-        500,
-      );
-    }
+  const selectLocation = (location: LatLng | null) => {
+    if (!location) return;
+    setSelectedLocation(location);
+    loadAddressForLocation(location.latitude, location.longitude);
   };
 
-  const handleMarkerDragEnd = (event: any) => {
-    const { latitude, longitude } = event.nativeEvent.coordinate;
-    const newLocation = { latitude, longitude };
-    setSelectedLocation(newLocation);
-    loadAddressForLocation(latitude, longitude);
-  };
+  const handleMapPress = (feature: Feature<Geometry>) => selectLocation(pointFromFeature(feature));
+
+  const handleMarkerDragEnd = (feature: Feature<Point>) => selectLocation(pointFromFeature(feature));
 
   const handleConfirm = () => {
     if (addressData && selectedLocation) {
@@ -444,65 +256,21 @@ export default function MapPicker({
       ? "Tap to select location"
       : "Select location on map";
 
+  const renderMap = (styleURL: string) => (
+    <Mapbox.MapView style={StyleSheet.absoluteFillObject} styleURL={styleURL} scaleBarEnabled={false} onPress={handleMapPress}>
+      <Mapbox.Camera ref={cameraRef} defaultSettings={{ centerCoordinate: getDefaultCenter(), zoomLevel }} />
+      <Mapbox.LocationPuck puckBearingEnabled={false} />
+      {selectedLocation && <SelectedPin location={selectedLocation} onDragEnd={handleMarkerDragEnd} />}
+    </Mapbox.MapView>
+  );
+
   // Render inline map view
   if (inline) {
     return (
       <View>
         {/* Map Container */}
         <View className="relative rounded-xl overflow-hidden border border-[#e5e7eb]" style={{ height }}>
-          <MapView
-            key="inline-map"
-            ref={mapRef}
-            provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
-            style={StyleSheet.absoluteFillObject}
-            initialRegion={getDefaultRegion()}
-            onPress={handleMapPress}
-            showsUserLocation={true}
-            showsMyLocationButton={true}
-            mapType="standard"
-            // customMapStyle={GRAYSCALE_MAP_STYLE}
-            onMapReady={handleOnMapReady}
-            // onMapReady={() => {
-            //   console.log("Map ref loaded:", mapRef.current);
-            //   console.log("Map loaded, initial region:", getDefaultRegion());
-
-            //   // When map is ready, animate to user location if available
-            //   if (mapRef.current && userLocation) {
-            //     mapRef.current.animateToRegion(
-            //       {
-            //         latitude: userLocation.latitude,
-            //         longitude: userLocation.longitude,
-            //         latitudeDelta: 0.0922,
-            //         longitudeDelta: 0.0421,
-            //       },
-            //       500
-            //     );
-            //   } else if (mapRef.current && selectedLocation) {
-            //     // Or animate to selected location if available
-            //     mapRef.current.animateToRegion(
-            //       {
-            //         latitude: selectedLocation.latitude,
-            //         longitude: selectedLocation.longitude,
-            //         latitudeDelta: 0.0922,
-            //         longitudeDelta: 0.0421,
-            //       },
-            //       500
-            //     );
-            //   }
-            // }}
-          >
-            {selectedLocation && (
-              <Marker
-                coordinate={{
-                  latitude: selectedLocation.latitude,
-                  longitude: selectedLocation.longitude,
-                }}
-                draggable
-                onDragEnd={handleMarkerDragEnd}
-                pinColor="#16a34a"
-              />
-            )}
-          </MapView>
+          {renderMap(MAP_STYLES.standard)}
 
           {/* Loading overlay when getting location - only show briefly */}
           {isLoadingLocation && !selectedLocation && !userLocation && (
@@ -520,13 +288,9 @@ export default function MapPicker({
               onPress={getCurrentLocation}
               disabled={isLoadingLocation}
               className="bg-white rounded-full p-3 shadow-lg"
-              style={{
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.2,
-                shadowRadius: 4,
-                elevation: 5,
-              }}
+              style={styles.locateButton}
+              accessibilityRole="button"
+              accessibilityLabel="Use my current location"
             >
               {isLoadingLocation ? (
                 <ActivityIndicator size="small" color="#16a34a" />
@@ -595,48 +359,7 @@ export default function MapPicker({
 
           {/* Map */}
           <CustomSafeAreaView useSafeArea className="grow  ">
-            <MapView
-              ref={mapRef}
-              provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
-              style={StyleSheet.absoluteFillObject}
-              initialRegion={
-                selectedLocation
-                  ? {
-                      latitude: selectedLocation.latitude,
-                      longitude: selectedLocation.longitude,
-                      latitudeDelta,
-                      longitudeDelta,
-                    }
-                  : getDefaultRegion()
-              }
-              region={
-                selectedLocation
-                  ? {
-                      latitude: selectedLocation.latitude,
-                      longitude: selectedLocation.longitude,
-                      latitudeDelta,
-                      longitudeDelta,
-                    }
-                  : getDefaultRegion()
-              }
-              onPress={handleMapPress}
-              showsUserLocation={true}
-              showsMyLocationButton={false}
-              mapType="hybrid"
-              loadingEnabled={true}
-            >
-              {selectedLocation && (
-                <Marker
-                  coordinate={{
-                    latitude: selectedLocation.latitude,
-                    longitude: selectedLocation.longitude,
-                  }}
-                  draggable
-                  onDragEnd={handleMarkerDragEnd}
-                  pinColor="#16a34a"
-                />
-              )}
-            </MapView>
+            {renderMap(MAP_STYLES.satellite)}
 
             {/* Get Current Location Button */}
             <View className="absolute top-4 right-4 z-10">
@@ -644,13 +367,9 @@ export default function MapPicker({
                 onPress={getCurrentLocation}
                 disabled={isLoadingLocation}
                 className="bg-white rounded-full p-3 shadow-lg"
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.2,
-                  shadowRadius: 4,
-                  elevation: 5,
-                }}
+                style={styles.locateButton}
+                accessibilityRole="button"
+                accessibilityLabel="Use my current location"
               >
                 {isLoadingLocation ? (
                   <ActivityIndicator size="small" color="#16a34a" />
@@ -701,3 +420,35 @@ export default function MapPicker({
     </View>
   );
 }
+
+// Native map annotations need style objects
+const styles = StyleSheet.create({
+  pin: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#16a34a",
+    borderWidth: 3,
+    borderColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  pinDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#ffffff",
+  },
+  locateButton: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+});

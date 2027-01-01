@@ -10,7 +10,7 @@ import {
 } from "react-native";
 
 // @ts-ignore
-import loginBg from "@/assets/images/login-bg.png";
+import loginBg from "@/assets/images/login_bg.png";
 
 export default function LoginScreen() {
   const { isPending, handleGoogleAuthInit } = useGoogleSignin();

@@ -10,8 +10,9 @@ import React, { ReactNode, useEffect } from "react";
 export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
     if (webClientId) {
-      GoogleSignin.configure({ webClientId });
+      GoogleSignin.configure({ webClientId, iosClientId });
     }
   }, []);
   const { data: userInfoData, isPending: isLoadingUser } = useGetUserInfo();

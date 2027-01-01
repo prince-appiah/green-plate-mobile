@@ -3,16 +3,14 @@ import { BaseApiResponse } from "@/lib/axios";
 
 /**
  * Geocoding service to convert coordinates to addresses
- * Uses Expo Router API routes which proxy to Google Maps Geocoding API
+ * Uses Expo Router API routes which proxy to the Mapbox Geocoding API v6
  *
  * API Routes:
  * - POST /api/geocode/reverse - Convert coordinates to address
  * - POST /api/geocode/forward - Convert address to coordinates
  *
  * Requirements:
- * - Geocoding API must be enabled in Google Cloud Console
- * - API key must be configured server-side (GOOGLE_MAPS_API_KEY env var)
- * - API key must have Geocoding API permissions
+ * - EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN must be set (public pk.* token with default scopes)
  */
 class GeocodingService {
   private static instance: GeocodingService;

@@ -1,10 +1,10 @@
 import { GetPublicListingsResponse } from "@/features/listings/services/listings-types";
 import { calculateDiscountPercentage } from "@/features/shared";
 import { getFormattedDistance } from "@/lib/distance";
+import { DEFAULT_CENTER, deltaToZoom, getBounds, LngLat, Mapbox, MAP_STYLES } from "@/lib/mapbox";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
-import RNMapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, Region } from "react-native-maps";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MapCards } from "./map-cards";
 import { NearMeToggle } from "./near-me-toggle";
 import { UserLocationPill } from "./user-location-pill";
@@ -41,6 +41,10 @@ interface MapViewProps {
   hasLocationPermission?: boolean;
 }
 
+const DEFAULT_ZOOM = deltaToZoom(0.0421);
+// [top, right, bottom, left], leaves room for the location pill and bottom cards
+const FIT_PADDING = [100, 50, 200, 50];
+
 export function MapView({
   listings,
   favorites,
@@ -52,16 +56,8 @@ export function MapView({
   onToggleNearMe,
   hasLocationPermission,
 }: MapViewProps) {
-  const mapRef = useRef<RNMapView>(null);
+  const cameraRef = useRef<Mapbox.Camera>(null);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
-
-  // Default region (San Francisco) as fallback
-  const defaultRegion: Region = {
-    latitude: 37.78825,
-    longitude: -122.4324,
-    latitudeDelta: 0.0922,
-    longitudeDelta: 0.0421,
-  };
 
   // Transform listings to MapView format
   const mapListings = useMemo<MapViewListing[]>(() => {
@@ -105,84 +101,34 @@ export function MapView({
     });
   }, [listings, favorites, userLocation]);
 
-  // Calculate initial region to fit all markers or center on user location
-  // Always returns a valid region to ensure map always renders
-  const initialRegion = useMemo<Region>(() => {
-    // Priority 1: Use user location if available
-    if (
-      userLocation &&
-      typeof userLocation.latitude === "number" &&
-      typeof userLocation.longitude === "number" &&
-      !isNaN(userLocation.latitude) &&
-      !isNaN(userLocation.longitude)
-    ) {
-      console.log("Using user location for map region:", userLocation);
-      return {
-        latitude: userLocation.latitude,
-        longitude: userLocation.longitude,
-        latitudeDelta: 0.0922,
-        longitudeDelta: 0.0421,
-      };
+  // Center on the user if known, otherwise the default city; fitToContent refines it once loaded
+  const initialCenter = useMemo<LngLat>(() => {
+    if (userLocation && !isNaN(userLocation.latitude) && !isNaN(userLocation.longitude)) {
+      return [userLocation.longitude, userLocation.latitude];
+    }
+    return DEFAULT_CENTER;
+  }, [userLocation]);
+
+  // Fit the camera around every listing plus the user, or center on whichever single point exists
+  const fitToContent = useCallback(() => {
+    const coordinates: LngLat[] = mapListings
+      .filter((l) => !isNaN(l.latitude) && !isNaN(l.longitude))
+      .map((l) => [l.longitude, l.latitude]);
+    if (userLocation) coordinates.push([userLocation.longitude, userLocation.latitude]);
+
+    if (coordinates.length === 0) return;
+    if (coordinates.length === 1) {
+      cameraRef.current?.setCamera({ centerCoordinate: coordinates[0], zoomLevel: DEFAULT_ZOOM, animationDuration: 1000 });
+      return;
     }
 
-    // Priority 2: Calculate bounds from listings if available
-    if (mapListings.length > 0) {
-      const latitudes = mapListings.map((l) => l.latitude).filter((lat) => !isNaN(lat));
-      const longitudes = mapListings.map((l) => l.longitude).filter((lon) => !isNaN(lon));
-
-      if (latitudes.length > 0 && longitudes.length > 0) {
-        const minLat = Math.min(...latitudes);
-        const maxLat = Math.max(...latitudes);
-        const minLon = Math.min(...longitudes);
-        const maxLon = Math.max(...longitudes);
-
-        const latDelta = (maxLat - minLat) * 1.5 || 0.0922;
-        const lonDelta = (maxLon - minLon) * 1.5 || 0.0421;
-
-        const region = {
-          latitude: (minLat + maxLat) / 2,
-          longitude: (minLon + maxLon) / 2,
-          latitudeDelta: Math.max(latDelta, 0.0922),
-          longitudeDelta: Math.max(lonDelta, 0.0421),
-        };
-        console.log("Using listings bounds for map region:", region);
-        return region;
-      }
-    }
-
-    // Priority 3: Default fallback region (San Francisco)
-    console.log("Using default fallback region (San Francisco)");
-    return {
-      latitude: 37.78825,
-      longitude: -122.4324,
-      latitudeDelta: 0.0922,
-      longitudeDelta: 0.0421,
-    };
+    const { ne, sw } = getBounds(coordinates);
+    cameraRef.current?.fitBounds(ne, sw, FIT_PADDING, 1000);
   }, [mapListings, userLocation]);
 
-  // Fit map to show all markers when listings change
   useEffect(() => {
-    if (mapListings.length > 0 && mapRef.current) {
-      const coordinates = mapListings.map((listing) => ({
-        latitude: listing.latitude,
-        longitude: listing.longitude,
-      }));
-
-      if (userLocation) {
-        coordinates.push({ latitude: userLocation.latitude, longitude: userLocation.longitude });
-      }
-
-      // Small delay to ensure map is rendered
-      setTimeout(() => {
-        if (mapRef.current) {
-          mapRef.current.fitToCoordinates(coordinates, {
-            edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
-            animated: true,
-          });
-        }
-      }, 300);
-    }
-  }, [mapListings, userLocation]);
+    fitToContent();
+  }, [fitToContent]);
 
   const handleMarkerPress = (listingId: string) => {
     setSelectedListingId(listingId);
@@ -190,58 +136,27 @@ export function MapView({
 
   return (
     <View style={StyleSheet.absoluteFillObject}>
-      <RNMapView
-        ref={mapRef}
-        provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
+      <Mapbox.MapView
         style={StyleSheet.absoluteFillObject}
-        initialRegion={initialRegion}
-        showsUserLocation={!!userLocation}
-        showsMyLocationButton={false}
-        mapType="standard"
-        // loadingEnabled={true}
-        onMapReady={() => {
-          console.log("Map ready, initial region:", initialRegion);
-          // Fit to coordinates when map is ready
-          if (mapListings.length > 0 && mapRef.current) {
-            const coordinates = mapListings.map((listing) => ({
-              latitude: listing.latitude,
-              longitude: listing.longitude,
-            }));
-
-            if (userLocation) {
-              coordinates.push({ latitude: userLocation.latitude, longitude: userLocation.longitude });
-            }
-
-            setTimeout(() => {
-              mapRef.current?.fitToCoordinates(coordinates, {
-                edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
-                animated: true,
-              });
-            }, 100);
-          } else if (userLocation && mapRef.current) {
-            // If we have user location but no listings, center on user location
-            mapRef.current.animateToRegion(
-              {
-                latitude: userLocation.latitude,
-                longitude: userLocation.longitude,
-                latitudeDelta: 0.0922,
-                longitudeDelta: 0.0421,
-              },
-              1000,
-            );
-          }
-        }}
+        styleURL={MAP_STYLES.standard}
+        scaleBarEnabled={false}
+        onDidFinishLoadingMap={fitToContent}
       >
+        <Mapbox.Camera
+          ref={cameraRef}
+          defaultSettings={{ centerCoordinate: initialCenter, zoomLevel: DEFAULT_ZOOM }}
+        />
+
+        {userLocation && <Mapbox.LocationPuck puckBearingEnabled={false} />}
+
         {mapListings.map((listing) => (
-          <Marker
-            key={listing.id}
-            coordinate={{
-              latitude: listing.latitude,
-              longitude: listing.longitude,
-            }}
-            onPress={() => handleMarkerPress(listing.id)}
-          >
-            <View style={styles.markerContainer}>
+          <Mapbox.MarkerView key={listing.id} coordinate={[listing.longitude, listing.latitude]} allowOverlap>
+            <Pressable
+              onPress={() => handleMarkerPress(listing.id)}
+              style={styles.markerContainer}
+              accessibilityRole="button"
+              accessibilityLabel={`${listing.restaurantName}, ${listing.itemName}`}
+            >
               <View style={[styles.markerPin, listing.isSoldOut && styles.markerPinSoldOut]}>
                 <Ionicons name={listing.isSoldOut ? "restaurant" : "leaf"} size={18} color="#ffffff" />
               </View>
@@ -250,10 +165,10 @@ export function MapView({
                   <Text style={styles.markerBadgeText}>{listing.discount}</Text>
                 </View>
               )}
-            </View>
-          </Marker>
+            </Pressable>
+          </Mapbox.MarkerView>
         ))}
-      </RNMapView>
+      </Mapbox.MapView>
 
       {/* User Location Pill */}
       <UserLocationPill isLoading={isLoadingLocation} hasLocation={!!userLocation} />
